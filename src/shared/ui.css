@@ -1,0 +1,78 @@
+/* PadBoard 두 화면(PC 창, 패드)이 함께 쓰는 색, 크기, 버튼 */
+:root {
+  color-scheme: dark;
+  --bg: #13161a;
+  --surface: #1c2026;
+  --surface-raised: #262b32;
+  --button: #2d333b;
+  --text-strong: #eff1f4;
+  --text: #c5ccd5;
+  --text-muted: #929ba8;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --accent: #43c99f;
+  --on-accent: #07241b;
+  --focus: #80a9ff;
+  --critical: #ff737c;
+  --critical-weak: #3a2024;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+
+  --font: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --fs-caption: 0.8125rem;
+  --fs-small: 0.875rem;
+  --fs-title-s: 1.25rem;
+  --fs-title: 1.5rem;
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --r-control: 10px;
+  --r-card: 16px;
+}
+
+/* 패드 화면은 늘 어둡게, PC 창은 윈도우 설정을 따른다 */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f2f4f7;
+    --surface: #ffffff;
+    --surface-raised: #ffffff;
+    --button: #e3e7ec;
+    --text-strong: #1b2027;
+    --text: #48515e;
+    --text-muted: #616b79;
+    --line: rgba(20, 28, 40, 0.09);
+    --line-strong: rgba(20, 28, 40, 0.18);
+    --accent: #0b7a5d;
+    --on-accent: #ffffff;
+    --focus: #2b62d0;
+    --critical: #c22638;
+    --critical-weak: #fdebed;
+    --shadow: 0 10px 30px rgba(20, 28, 40, 0.12);
+  }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+* { scrollbar-color: var(--line-strong) transparent; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--button);
+  color: var(--text-strong);
+  font: 600 var(--fs-small)/1.2 var(--font);
+  cursor: pointer;
+  transition: opacity 150ms;
+}
+.btn:active { opacity: 0.7; }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn-quiet { background: transparent; color: var(--text); }
+.btn-primary { min-height: 3.25rem; padding: 0 var(--sp-6); background: var(--accent); color: var(--on-accent); font-size: 1.0625rem; }
