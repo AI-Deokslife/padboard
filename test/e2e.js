@@ -187,13 +187,24 @@ exports.run = async ({ control, overlay, server, setAllowMouse, setDock, getDock
       document.querySelector('[data-tool=rect]').click();
       ev('pointerdown', .72, .2); ev('pointermove', .9, .5); ev('pointermove', .86, .4); ev('pointerup', .86, .4);
       const rect = await frameWait(() => red(.79, .2) && red(.86, .3) && red(.72, .3) && red(.79, .4) && !red(.79, .3), 3000);
-      document.querySelector('[data-tool=line]').click();
+      // 옮기기: 안쪽을 잡아 왼쪽으로 옮기고, 되돌리면 제자리로 온다. 손짓이 취소되면 옮기지 않은 것이 된다
+      document.querySelector('[data-tool=move]').click();
+      ev('pointerdown', .79, .3); ev('pointermove', .76, .3); ev('pointermove', .74, .3); ev('pointerup', .74, .3);
+      const moved = await frameWait(() => red(.81, .3) && red(.67, .3) && !red(.86, .3), 3000);
+      $('undo').click(); const putBack = await frameWait(() => red(.86, .3) && !red(.81, .3), 3000);
+      // 크기: 한 번 누르면 모서리에 흰 점이 나오고, 점을 끌면 그쪽만 늘어난다. 다른 도구를 고르면 점이 없어진다
+      ev('pointerdown', .79, .3); ev('pointerup', .79, .3); const dots = await frameWait(() => near(.72, .2, '#ffffff') && near(.86, .4, '#ffffff'), 3000);
+      ev('pointerdown', .86, .4); ev('pointermove', .88, .45); ev('pointermove', .9, .5); ev('pointerup', .9, .5);
+      const grown = await frameWait(() => red(.9, .3) && red(.72, .3) && red(.8, .5) && !red(.86, .3), 3000);
+      $('undo').click(); const shrunk = await frameWait(() => red(.86, .3) && !red(.9, .3), 3000);
+      ev('pointerdown', .79, .3); ev('pointerup', .79, .3); await frameWait(() => near(.72, .2, '#ffffff'), 3000);
+      document.querySelector('[data-tool=line]').click(); const dotsGone = await frameWait(() => red(.72, .2), 3000);
       ev('pointerdown', .1, .9); ev('pointermove', .3, .905); const flat = active.stroke.p[4] === .9; ev('pointerup', .3, .905);
       const had = lingering.length; ev('pointerdown', .5, .5); ev('pointerup', .5, .5); const noDot = lingering.length === had;
       state.tool = 'laser'; state.color.laser = '#1f6bff'; refresh();
       ev('pointerdown', .9, .6); ev('pointermove', .92, .6); ev('pointermove', .96, .6);
       const blue = await frameWait(() => near(.93, .6, '#1f6bff'), 3000); ev('pointerup', .96, .6);
-      return { rect, flat, noDot, blue };
+      return { rect, moved, putBack, dots, grown, shrunk, dotsGone, flat, noDot, blue };
     })()`);
 
     // 사라지는 펜, 부분 지우개, 다시 실행 (도구 단추를 눌러서)
@@ -289,6 +300,10 @@ exports.run = async ({ control, overlay, server, setAllowMouse, setDock, getDock
     r.pc = { padBlocked: await js('!canMouse() && remote.mouse') };
     osMouse('down', cx, cy); for (let i = 1; i <= 10; i++) { osMouse('move', cx + i * .006, cy); await wait(15); } osMouse('up', cx + .06, cy);
     r.pc.mouseInk = await js(`frameWait(() => red(${cx + .03}, ${cy}), 3000)`);
+    await dj("document.querySelector('[data-tool=move]').click(); 0"); await wait(200);
+    osMouse('down', cx + .03, cy); for (let i = 1; i <= 8; i++) { osMouse('move', cx + .03, cy + i * .01); await wait(20); } osMouse('up', cx + .03, cy + .08);
+    r.pc.moves = await js(`frameWait(() => red(${cx + .05}, ${cy + .08}) && !red(${cx + .05}, ${cy}), 3000)`); // 마우스 포인터에 가리지 않는 자리를 본다
+    await dj("document.querySelector('[data-tool=pen]').click(); 0"); await wait(200);
     r.pc.notPassed = (await box.webContents.executeJavaScript('log.length')) === before;
     overlay.webContents.debugger.attach();
     const touch = (type, pts) => overlay.webContents.debugger.sendCommand('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: x * D.width, y: y * D.height, id })) });

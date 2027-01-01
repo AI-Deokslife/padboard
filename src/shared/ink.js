@@ -5,6 +5,7 @@
   else root.Ink = factory();
 })(globalThis, function () {
   const ERASE_RADIUS = 0.012;
+  const GRAB_SLACK = 0.006; // 가는 선도 손가락으로 잡히게 지우개보다 넉넉히 본다
   const COLORS = [['빨강', '#e5342b'], ['파랑', '#1f6bff'], ['초록', '#12a150'], ['노랑', '#ffd60a'], ['흰색', '#ffffff'], ['먹색', '#1a1e25']];
   const WIDTHS = { pen: [0.001, 0.0018, 0.003, 0.005, 0.008], marker: [0.007, 0.011, 0.016, 0.023, 0.032] };
   const FADES = [1, 3, 5, 8]; // 사라지는 펜이 남아 있는 시간(초)
@@ -188,6 +189,101 @@
     return false;
   }
 
+  // 네모와 동그라미는 안쪽을 눌러도 잡힌다. 안이면 넓이를, 아니면 null을 돌려준다.
+  function inside(s, x, y) {
+    if (!['rect', 'ellipse'].includes(s.tool) || s.p.length < 6) return null;
+    const [x0, y0, , x1, y1] = s.p;
+    const w = Math.abs(x1 - x0) / 2;
+    const h = Math.abs(y1 - y0) / 2;
+    if (!w || !h) return null;
+    const u = Math.abs(x - (x0 + x1) / 2) / w;
+    const v = Math.abs(y - (y0 + y1) / 2) / h;
+    return (s.tool === 'rect' ? Math.max(u, v) : Math.hypot(u, v)) <= 1 ? w * h : null;
+  }
+
+  // 누른 곳의 획: 선에 닿은 것 가운데 나중에 그린 것, 없으면 안쪽에 든 가장 작은 도형
+  function pick(strokes, x, y, ratio) {
+    const touched = strokes.findLast((s) => hits(s, x, y, ratio, -GRAB_SLACK));
+    if (touched) return touched;
+    let best = null;
+    let least = Infinity;
+    for (const s of strokes) {
+      const size = inside(s, x, y);
+      if (size !== null && size <= least) { best = s; least = size; }
+    }
+    return best;
+  }
+
+  const HANDLE_RADIUS = 0.018; // 손가락으로도 잡히게 보이는 점보다 넓게 본다
+
+  // 크기를 바꾸는 점들. i, j는 그 점이 쓰는 가로, 세로 값의 자리(0 시작점, 3 끝점)
+  function handles(s) {
+    if (!isShape(s) || s.p.length < 6) return [];
+    const at = s.tool === 'line' ? [[0, 0], [3, 3]] : [[0, 0], [3, 0], [3, 3], [0, 3]];
+    return at.map(([i, j]) => ({ i, j, x: s.p[i], y: s.p[j + 1] }));
+  }
+
+  function grip(s, x, y, ratio) {
+    const list = handles(s);
+    if (!list.length) return null;
+    const w = Math.abs(s.p[3] - s.p[0]);
+    const h = Math.abs(s.p[4] - s.p[1]) * ratio;
+    // 작은 도형도 옮길 수 있게, 도형 쪽에서는 점이 차지하는 자리를 줄인다
+    const within = s.tool === 'line' || inside({ ...s, tool: 'rect' }, x, y) !== null;
+    const r = within ? Math.min(HANDLE_RADIUS, Math.max(0.005, 0.3 * (s.tool === 'line' ? Math.hypot(w, h) : Math.min(w, h)))) : HANDLE_RADIUS;
+    const far = (c) => Math.hypot(x - c.x, (y - c.y) * ratio);
+    const best = list.reduce((a, b) => (far(b) < far(a) ? b : a));
+    return far(best) <= r ? best : null;
+  }
+
+  // 잡은 점만 옮긴 도형. 맞은편은 그대로 있다.
+  function resize(s, c, dx, dy, ratio) {
+    const p = s.p.slice();
+    p[c.i] = clamp(c.x + dx);
+    p[c.j + 1] = clamp(c.y + dy);
+    if (s.tool === 'line') {
+      const other = 3 - c.i;
+      const to = straighten([p[other], p[other + 1]], [p[c.i], p[c.i + 1], 0.5], 1, ratio);
+      p[c.i] = to[0];
+      p[c.i + 1] = to[1];
+    }
+    return { ...s, p };
+  }
+
+  // 고른 도형의 모서리 점
+  function drawHandles(ctx, s, W, H) {
+    const list = handles(s);
+    if (!list.length) return;
+    ctx.save();
+    ctx.strokeStyle = '#0b7a5d';
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, W * 0.001);
+    if (s.tool === 'ellipse') {
+      ctx.setLineDash([W * 0.004, W * 0.003]);
+      ctx.strokeRect(list[0].x * W, list[0].y * H, (list[2].x - list[0].x) * W, (list[2].y - list[0].y) * H);
+      ctx.setLineDash([]);
+    }
+    for (const c of list) {
+      ctx.beginPath();
+      ctx.arc(c.x * W, c.y * H, W * 0.006, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 화면 밖으로 나가지 않는 만큼만 옮긴 획
+  function shift(s, dx, dy) {
+    const room = (k, d) => {
+      let lo = 1;
+      let hi = 0;
+      for (let i = k; i < s.p.length; i += 3) { lo = Math.min(lo, s.p[i]); hi = Math.max(hi, s.p[i]); }
+      return Math.max(-lo, Math.min(1 - hi, d));
+    };
+    const d = [room(0, dx), room(1, dy), 0];
+    return { ...s, p: s.p.map((v, i) => v + d[i % 3]) };
+  }
+
   // 획에서 지우개 원 안에 든 부분을 잘라 내고 남은 조각들을 돌려준다
   function cut(s, x, y, ratio) {
     const p = outline(s);
@@ -236,6 +332,8 @@
       this.strokes = [];
       this.live = new Map();    // 지금 긋고 있는 획
       this.erasing = new Map(); // 지우는 중인 손짓
+      this.grabs = new Map();   // 획을 옮기는 중인 손짓
+      this.selected = null;     // 모서리 점을 보여 줄 획
       this.history = [];        // 되돌릴 모습들
       this.future = [];         // 다시 실행할 모습들
       this.ghosts = [];         // 저절로 사라지는 획. 판서로 남기지 않는다
@@ -256,8 +354,15 @@
         }
         case 'end': return this.#commit(key);
         case 'cancel':
+          if (this.grabs.has(key)) return this.#putBack(key);
           return this.live.delete(key) ? 'live' : null;
         case 'erase': return this.#erase(key, m.p, m.part === true);
+        case 'grab': return this.#grab(key, m.p);
+        case 'unselect': {
+          const had = this.selected;
+          this.selected = null;
+          return had ? 'live' : null;
+        }
         case 'undo': return this.#travel(this.history, this.future);
         case 'redo': return this.#travel(this.future, this.history);
         case 'clear': {
@@ -272,10 +377,15 @@
       }
     }
 
+    // 지워지거나 되돌려진 것에는 점을 그리지 않는다
+    get selection() { return this.strokes.includes(this.selected) ? this.selected : null; }
+
     // 다른 판으로 넘어가기 전에 긋던 획을 모두 마친다
     settle() {
+      this.selected = null;
       for (const key of [...this.live.keys()]) this.#commit(key);
       this.erasing.clear();
+      this.grabs.clear();
     }
 
     // 연결이 끊긴 패드가 긋던 획은 거기까지 남긴다
@@ -283,11 +393,12 @@
       const mine = `${owner}:`;
       for (const key of [...this.live.keys()]) if (key.startsWith(mine)) this.#commit(key);
       for (const key of [...this.erasing.keys()]) if (key.startsWith(mine)) this.erasing.delete(key);
+      for (const key of [...this.grabs.keys()]) if (key.startsWith(mine)) this.grabs.delete(key);
       return 'all';
     }
 
     #commit(key) {
-      if (this.erasing.delete(key)) return null;
+      if (this.erasing.delete(key) || this.grabs.delete(key)) return null;
       const s = this.live.get(key);
       if (!s) return null;
       this.live.delete(key);
@@ -323,6 +434,38 @@
       return 'all';
     }
 
+    // 처음 누른 곳의 획을 잡고, 그 뒤로는 손을 따라 옮긴다. 골라 둔 도형의 모서리 점을 잡았으면 크기를 바꾼다.
+    #grab(key, pts) {
+      let g = this.grabs.get(key);
+      const chosen = this.selected;
+      if (!g) {
+        const old = this.selection;
+        const corner = old && grip(old, pts[0], pts[1], this.ratio);
+        const from = corner ? old : pick(this.strokes, pts[0], pts[1], this.ratio) ?? null;
+        this.selected = from;
+        this.grabs.set(key, (g = { from, now: from, corner, x: pts[0], y: pts[1], before: null }));
+      }
+      const [x, y] = pts.slice(-2);
+      // 잡은 것이 없거나, 옮기는 사이 지워지거나 되돌려졌으면 그만둔다
+      if (!g.from || !this.strokes.includes(g.now) || (!g.before && x === g.x && y === g.y)) return this.selected === chosen ? null : 'live';
+      if (!g.before) { g.before = this.strokes; this.#remember(); }
+      const next = g.corner ? resize(g.from, g.corner, x - g.x, y - g.y, this.ratio) : shift(g.from, x - g.x, y - g.y);
+      this.strokes = this.strokes.map((s) => (s === g.now ? next : s));
+      if (this.selected === g.now) this.selected = next;
+      g.now = next;
+      return 'all';
+    }
+
+    #putBack(key) {
+      const g = this.grabs.get(key);
+      this.grabs.delete(key);
+      if (!g.before || !this.strokes.includes(g.now)) return null;
+      this.strokes = this.strokes.map((s) => (s === g.now ? g.from : s));
+      if (this.selected === g.now) this.selected = g.from;
+      if (this.history.at(-1) === g.before) this.history.pop();
+      return 'all';
+    }
+
     #remember() {
       this.history.push(this.strokes);
       if (this.history.length > 200) this.history.shift();
@@ -340,5 +483,5 @@
     }
   }
 
-  return { COLORS, WIDTHS, WIDTH_NAMES, FADES, colorKey, widthKey, contrast, point, straighten, drawStroke, drawLaser, extend, isShape, isEraser, Board, ERASE_RADIUS };
+  return { COLORS, WIDTHS, WIDTH_NAMES, FADES, colorKey, widthKey, contrast, point, straighten, drawStroke, drawLaser, drawHandles, extend, isShape, isEraser, Board, ERASE_RADIUS };
 });

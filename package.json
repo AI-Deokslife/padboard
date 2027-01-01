@@ -1,7 +1,7 @@
 {
   "name": "padboard",
   "productName": "PadBoard",
-  "version": "0.10.0",
+  "version": "0.12.0",
   "description": "윈도우 화면을 패드에 띄우고 패드에서 판서하는 프로그램",
   "main": "src/main.js",
   "author": "이은덕",

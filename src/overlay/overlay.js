@@ -22,6 +22,7 @@ function paint() {
   liveCtx.clearRect(0, 0, live.width, live.height);
   for (const s of board.live.values()) Ink.drawStroke(liveCtx, s, live.width, live.height);
   paintGhosts();
+  if (board.selection) Ink.drawHandles(liveCtx, board.selection, live.width, live.height);
   for (const a of pressed.values()) if (Ink.isEraser(a.tool)) ring(a.at);
   for (const [owner, l] of lasers) {
     if (!Ink.drawLaser(liveCtx, l, live.width, live.height, performance.now())) lasers.delete(owner);
@@ -125,6 +126,9 @@ const PALM_MS = 500; // 펜을 쓰는 동안과 뗀 직후에 닿는 것은 손�
 let penAt = -Infinity;
 const full = () => ({ x: 0, y: 0, w: innerWidth, h: innerHeight });
 
+// 획을 긋지 않는 도구는 누른 자리만 보낸다
+const spot = (name) => (Ink.isEraser(name) ? 'erase' : name === 'laser' ? 'laser' : name === 'move' ? 'grab' : null);
+
 function release(pointerId, type) {
   const a = pressed.get(pointerId);
   if (!a) return;
@@ -136,6 +140,7 @@ function release(pointerId, type) {
 
 padboard.onTool((next) => {
   for (const id of [...pressed.keys()]) release(id, 'end');
+  if (tool.tool === 'move' && next.tool !== 'move') handle('pc', { t: 'unselect' });
   tool = next;
   document.body.classList.toggle('writing', tool.tool !== 'mouse');
 });
@@ -155,8 +160,7 @@ addEventListener('pointerdown', (e) => {
   pressed.set(e.pointerId, a);
   try { done.setPointerCapture(e.pointerId); } catch { /* 이미 떨어진 포인터 */ }
   schedule();
-  if (Ink.isEraser(a.tool)) handle(a.owner, { t: 'erase', id: a.id, p: p.slice(0, 2), part: a.tool === 'rubber' });
-  else if (a.tool === 'laser') handle(a.owner, { t: 'laser', id: a.id, color: tool.color, p: p.slice(0, 2) });
+  if (spot(a.tool)) handle(a.owner, { t: spot(a.tool), id: a.id, color: tool.color, p: p.slice(0, 2), part: a.tool === 'rubber' });
   else handle(a.owner, { t: 'start', id: a.id, tool: a.tool, color: tool.color, w: tool.w, fade: tool.fade, p });
 });
 
@@ -170,12 +174,12 @@ addEventListener('pointermove', (e) => {
     if (a.tool === 'line') p = Ink.straighten(a.from, p, innerWidth, innerHeight);
     if (p[0] === a.at[0] && p[1] === a.at[1]) continue;
     a.at = p;
-    out.push(...(Ink.isEraser(a.tool) || a.tool === 'laser' ? p.slice(0, 2) : p));
+    out.push(...(spot(a.tool) ? p.slice(0, 2) : p));
   }
   if (!out.length) return;
   a.moved = true;
   schedule();
-  handle(a.owner, { t: Ink.isEraser(a.tool) ? 'erase' : a.tool === 'laser' ? 'laser' : 'move', id: a.id, color: tool.color, p: out, part: a.tool === 'rubber' });
+  handle(a.owner, { t: spot(a.tool) ?? 'move', id: a.id, color: tool.color, p: out, part: a.tool === 'rubber' });
 });
 addEventListener('pointerup', (e) => release(e.pointerId, 'end'));
 addEventListener('pointercancel', (e) => release(e.pointerId, 'end'));

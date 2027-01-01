@@ -422,9 +422,11 @@ const startCapture = () => control?.webContents.executeJavaScript('startCapture(
   .catch((err) => console.error('화면 캡처 시작 실패', err));
 
 async function saveScreen() {
-  // 저장한 그림에 도구 막대가 찍히지 않게 잠깐 숨긴다
+  // 저장한 그림에 도구 막대와 모서리 점이 찍히지 않게 한다
   const hide = dock?.isVisible();
-  if (hide) { dock.hide(); await new Promise((r) => setTimeout(r, 150)); }
+  if (hide) dock.hide();
+  toOverlay(0, { t: 'unselect' });
+  await new Promise((r) => setTimeout(r, 150));
   try { return await writeScreen(); } finally { if (hide) dock?.showInactive(); }
 }
 

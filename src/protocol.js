@@ -36,6 +36,10 @@ function sanitize(m) {
       const p = numbers(m.p, 2);
       return p && isId(m.id) ? { t: 'erase', id: m.id, p, part: m.part === true } : null;
     }
+    case 'grab': {
+      const p = numbers(m.p, 2);
+      return p && isId(m.id) ? { t: 'grab', id: m.id, p } : null;
+    }
     case 'laser': {
       const p = numbers(m.p, 2);
       return p && isId(m.id) && isColor(m.color) ? { t: 'laser', id: m.id, color: m.color, p } : null;
@@ -57,6 +61,7 @@ function sanitize(m) {
     }
     case 'page':
       return m.dir === 1 || m.dir === -1 ? { t: 'page', dir: m.dir } : null;
+    case 'unselect':
     case 'undo':
     case 'redo':
     case 'clear':

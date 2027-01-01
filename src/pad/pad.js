@@ -205,7 +205,7 @@ function paint() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.translate(view.x * devicePixelRatio, view.y * devicePixelRatio);
   for (const s of lingering) Ink.drawStroke(ctx, s, W, H);
-  if (!active || active.mouse) return;
+  if (!active || active.mouse || active.grab) return;
   if (active.erase) {
     const [x, y] = active.at;
     ctx.beginPath();
@@ -223,7 +223,7 @@ function paint() {
 
 function flush() {
   if (!active || !outbox.length) return;
-  send({ t: active.erase ? 'erase' : active.laser ? 'laser' : 'move', id: active.id, color: active.laser ? state.color.laser : undefined, part: active.part, p: outbox });
+  send({ t: active.erase ? 'erase' : active.grab ? 'grab' : active.laser ? 'laser' : 'move', id: active.id, color: active.laser ? state.color.laser : undefined, part: active.part, p: outbox });
   outbox = [];
 }
 
@@ -240,10 +240,13 @@ function begin(e) {
   const p = point(e);
   const id = `${session}-${++count}`;
   outbox = [];
-  active = { id, pointer: e.pointerId, type: e.pointerType, since: performance.now(), erase, part: erase && state.eraser === 'rubber', laser: !erase && state.tool === 'laser', at: p };
+  active = { id, pointer: e.pointerId, type: e.pointerType, since: performance.now(), erase, part: erase && state.eraser === 'rubber', laser: !erase && state.tool === 'laser', grab: !erase && state.tool === 'move', at: p };
   if (erase) {
     lingering = [];
     send({ t: 'erase', id, p: [p[0], p[1]], part: active.part });
+  } else if (active.grab) {
+    lingering = [];
+    send({ t: 'grab', id, p: [p[0], p[1]] });
   } else if (active.laser) {
     send({ t: 'laser', id, color: state.color.laser, p: [p[0], p[1]] });
   } else {
@@ -437,7 +440,7 @@ stage.addEventListener('pointermove', (e) => {
     if (active.stroke?.tool === 'line') p = Ink.straighten(active.stroke.p, p, view.w, view.h);
     if (p[0] === active.at[0] && p[1] === active.at[1]) continue;
     active.at = p;
-    if (active.erase || active.laser) outbox.push(p[0], p[1]);
+    if (active.erase || active.laser || active.grab) outbox.push(p[0], p[1]);
     else { outbox.push(...p); Ink.extend(active.stroke, p); }
   }
   requestPaint();
@@ -534,7 +537,7 @@ const colorKey = () => Ink.colorKey(state.tool);
 const widthKey = () => Ink.widthKey(state.tool);
 function pick(change, unusable) {
   // 색이나 굵기가 없는 도구를 쓰다가 고르면 펜으로 돌아간다
-  if (unusable.includes(state.tool)) state.tool = 'pen';
+  if (unusable.includes(state.tool)) choose('pen');
   change();
   closePop();
   refresh();
@@ -574,8 +577,8 @@ function onConfig(m) {
 }
 const canMouse = () => remote.mouse && !remote.writing && remote.surface === 'screen';
 
-const colorButtons = COLORS.map(([name, c]) => button($('colors'), name, { background: c }, () => pick(() => { state.color[colorKey()] = c; }, ['eraser', 'rubber', 'mouse'])));
-const widthButtons = WIDTH_NAMES.map(([name, px], i) => button($('widths'), name, { height: `${px}px` }, () => pick(() => { state.width[widthKey()] = i; }, ['eraser', 'rubber', 'mouse', 'laser'])));
+const colorButtons = COLORS.map(([name, c]) => button($('colors'), name, { background: c }, () => pick(() => { state.color[colorKey()] = c; }, ['eraser', 'rubber', 'mouse', 'move'])));
+const widthButtons = WIDTH_NAMES.map(([name, px], i) => button($('widths'), name, { height: `${px}px` }, () => pick(() => { state.width[widthKey()] = i; }, ['eraser', 'rubber', 'mouse', 'laser', 'move'])));
 const fadeButtons = FADES.map((sec) => {
   const b = document.createElement('button');
   b.textContent = `${sec}초`;
@@ -586,6 +589,7 @@ const fadeButtons = FADES.map((sec) => {
 
 function choose(tool) {
   finish('end');
+  if (state.tool === 'move' && tool !== 'move') send({ t: 'unselect' });
   state.tool = tool;
   if (Ink.isEraser(tool)) state.eraser = tool;
   refresh();
@@ -596,7 +600,7 @@ function refresh() {
   colorButtons.forEach((b, i) => b.setAttribute('aria-pressed', COLORS[i][1] === state.color[colorKey()]));
   widthButtons.forEach((b, i) => b.setAttribute('aria-pressed', i === state.width[widthKey()]));
   $('widthNow').style.height = `${WIDTH_NAMES[state.width[widthKey()]][1]}px`;
-  document.querySelector('[data-pop=shapes]').setAttribute('aria-pressed', ['line', 'rect', 'ellipse'].includes(state.tool));
+  document.querySelector('[data-pop=shapes]').setAttribute('aria-pressed', ['line', 'rect', 'ellipse', 'move'].includes(state.tool));
   document.querySelector('[data-pop=erasers]').setAttribute('aria-pressed', Ink.isEraser(state.tool));
   document.querySelector('[data-pop=times]').setAttribute('aria-pressed', state.tool === 'ghost');
   fadeButtons.forEach((b, i) => b.setAttribute('aria-pressed', FADES[i] === state.fade));
@@ -618,6 +622,7 @@ for (const b of document.querySelectorAll('[data-tool]')) {
       return;
     }
     choose(b.dataset.tool);
+    if (state.tool === 'move') toast('누른 채 끌면 옮겨지고, 도형은 모서리 점을 끌면 크기가 바뀌어요');
     if (state.tool === 'mouse') toast('누르면 클릭, 누른 채 움직이면 끌기, 두 손가락으로 밀면 스크롤이에요');
   };
 }

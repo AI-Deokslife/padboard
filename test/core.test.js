@@ -206,3 +206,88 @@ test('줌 렌즈 메시지는 아는 모양만 통과한다', () => {
   assert.equal(sanitize({ t: 'lens', a: 'move', x: 'a', y: 0 }), null);
   assert.equal(sanitize({ t: 'lens', a: 'quit' }), null);
 });
+
+test('옮기기: 누른 획만 옮기고, 화면 밖으로 나가지 않고, 한 번에 되돌린다', () => {
+  const b = new Board();
+  const shape = (id, tool, x0, y0, x1, y1) => {
+    b.apply(1, { t: 'start', id, tool, color: '#000000', w: 0.003, p: [x0, y0, 0.5] });
+    b.apply(1, { t: 'move', id, p: [x1, y1, 0.5] });
+    b.apply(1, { t: 'end', id });
+  };
+  const grab = (id, ...p) => b.apply(1, sanitize({ t: 'grab', id, p }));
+  const near = (s, want) => want.forEach((v, i) => assert.ok(Math.abs(s.p[i] - v) < 1e-9, `${s.p} ${want}`));
+  shape('small', 'ellipse', 0.3, 0.3, 0.4, 0.4);
+  shape('big', 'rect', 0.2, 0.2, 0.6, 0.6);
+  const start = b.strokes;
+
+  assert.equal(grab('a', 0.9, 0.9), null, '빈 곳');
+  assert.equal(grab('a', 0.35, 0.35), null, '빈 곳에서 시작했으면 지나가다 잡지 않는다');
+  b.apply(1, { t: 'end', id: 'a' });
+  assert.equal(grab('b', 0.35, 0.35), 'live', '누르기만 하면 점만 나온다');
+  b.apply(1, { t: 'end', id: 'b' });
+  assert.equal(b.strokes, start);
+
+  grab('c', 0.35, 0.35); grab('c', 0.4, 0.4); grab('c', 0.45, 0.35);
+  near(b.strokes[0], [0.4, 0.3, 0.5, 0.5, 0.4, 0.5]);
+  assert.equal(b.strokes[1], start[1], '큰 네모는 그대로');
+  b.apply(1, { t: 'end', id: 'c' });
+  b.apply(1, { t: 'undo' });
+  assert.equal(b.strokes, start, '끄는 동안의 움직임은 한 번에 되돌린다');
+
+  grab('d', 0.2, 0.5); grab('d', 1, 1);
+  near(b.strokes[1], [0.6, 0.6, 0.5, 1, 1, 0.5]);
+  b.apply(1, { t: 'cancel', id: 'd' });
+  assert.deepEqual(b.strokes, start, '취소하면 제자리로');
+  const steps = b.history.length;
+  grab('e', 0.2, 0.5); grab('e', 0.3, 0.5); b.apply(2, { t: 'undo' });
+  assert.equal(grab('e', 0.5, 0.5), null, '옮기는 사이 되돌려졌으면 놓는다');
+  assert.equal(b.history.length, steps);
+});
+
+test('크기 바꾸기: 고른 도형의 모서리 점만 잡히고 맞은편은 그대로다', () => {
+  const b = new Board();
+  const shape = (id, tool, x0, y0, x1, y1) => {
+    b.apply(1, { t: 'start', id, tool, color: '#000000', w: 0.003, p: [x0, y0, 0.5] });
+    b.apply(1, { t: 'move', id, p: [x1, y1, 0.5] });
+    b.apply(1, { t: 'end', id });
+  };
+  const grab = (id, ...p) => b.apply(1, sanitize({ t: 'grab', id, p }));
+  const drop = (id) => b.apply(1, { t: 'end', id });
+  const near = (s, want) => want.forEach((v, i) => assert.ok(Math.abs(s.p[i] - v) < 1e-4, `${s.p} ${want}`));
+  shape('r', 'rect', 0.2, 0.2, 0.6, 0.6);
+  const start = b.strokes;
+
+  grab('a', 0.6, 0.6); grab('a', 0.7, 0.7); drop('a');
+  near(b.strokes[0], [0.3, 0.3, 0.5, 0.7, 0.7, 0.5]); // 고르기 전에는 모서리를 끌어도 옮겨진다
+  b.apply(1, { t: 'undo' });
+  assert.equal(b.selection, null, '되돌려진 것에는 점이 남지 않는다');
+
+  grab('b', 0.4, 0.4); drop('b');
+  assert.equal(b.selection, start[0]);
+  grab('c', 0.605, 0.205); grab('c', 0.705, 0.105); drop('c');
+  near(b.strokes[0], [0.2, 0.1, 0.5, 0.7, 0.6, 0.5]); // 오른쪽 위를 끌면 왼쪽 아래가 그대로
+  assert.equal(b.selection, b.strokes[0], '이어서 또 바꿀 수 있다');
+  grab('d', 0.7, 0.1); grab('d', 1, 0); b.apply(1, { t: 'cancel', id: 'd' });
+  near(b.strokes[0], [0.2, 0.1, 0.5, 0.7, 0.6, 0.5]);
+  b.apply(1, { t: 'undo' });
+  assert.equal(b.strokes, start, '한 번에 되돌린다');
+
+  grab('e', 0.4, 0.4); drop('e');
+  assert.equal(grab('f', 0.9, 0.9), 'live'); drop('f');
+  assert.equal(b.selection, null, '빈 곳을 누르면 점이 사라진다');
+  grab('g', 0.4, 0.4); drop('g');
+  assert.equal(b.apply(1, sanitize({ t: 'unselect' })), 'live');
+  assert.equal(b.selection, null);
+
+  // 아주 작은 도형도 가운데를 잡으면 옮겨진다
+  shape('s', 'ellipse', 0.8, 0.8, 0.81, 0.81);
+  grab('h', 0.805, 0.805); drop('h');
+  grab('i', 0.805, 0.805); grab('i', 0.855, 0.805); drop('i');
+  near(b.strokes[1], [0.85, 0.8, 0.5, 0.86, 0.81, 0.5]);
+
+  // 선은 끝을 끌고, 거의 가로면 딱 맞는다
+  shape('l', 'line', 0.1, 0.8, 0.3, 0.9);
+  grab('j', 0.2, 0.85); drop('j');
+  grab('k', 0.3, 0.9); grab('k', 0.5, 0.805); drop('k');
+  near(b.strokes[2], [0.1, 0.8, 0.5, 0.5, 0.8, 0.5]);
+});

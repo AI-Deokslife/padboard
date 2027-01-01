@@ -31,12 +31,12 @@ function button(parent, name, style, onclick) {
   return b;
 }
 const colorButtons = Ink.COLORS.map(([name, c]) => button($('colors'), name, { background: c }, () => {
-  if (['mouse', 'eraser', 'rubber'].includes(state.tool)) state.tool = 'pen';
+  if (['mouse', 'eraser', 'rubber', 'move'].includes(state.tool)) state.tool = 'pen';
   state.color[Ink.colorKey(state.tool)] = c;
   apply();
 }));
 const widthButtons = Ink.WIDTH_NAMES.map(([name, px], i) => button($('widths'), name, { height: `${px}px` }, () => {
-  if (['mouse', 'eraser', 'rubber', 'laser'].includes(state.tool)) state.tool = 'pen';
+  if (['mouse', 'eraser', 'rubber', 'laser', 'move'].includes(state.tool)) state.tool = 'pen';
   state.width[Ink.widthKey(state.tool)] = i;
   apply();
 }));
