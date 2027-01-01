@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:">
+<title>PadBoard 줌 렌즈</title>
+<link rel="stylesheet" href="../shared/ui.css">
+<link rel="stylesheet" href="../shared/lens.css">
+<link rel="stylesheet" href="lens.css">
+</head>
+<body>
+<div class="lens" id="lens">
+<video id="video" autoplay muted></video>
+<p id="problem" role="alert" hidden>화면을 가져오지 못했어요. 렌즈를 닫고 다시 켜 주세요.</p>
+<div class="lens-bar" role="group" aria-label="줌 렌즈">
+  <button data-lens="out" aria-label="작게 보기"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+  <output id="zoom"></output>
+  <button data-lens="in" aria-label="크게 보기"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+  <button data-lens="size" aria-label="렌즈 크기 바꾸기"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+  <button data-lens="off" aria-label="줌 렌즈 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+</div>
+<script src="../shared/lens.js"></script>
+<script src="lens.js"></script>
+</body>
+</html>

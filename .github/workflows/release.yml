@@ -14,6 +14,9 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - run: npx electron-builder --win nsis --x64 --publish always
+      - run: npm run dist
+      # electron-builder가 직접 올리면 같은 태그로 릴리스가 둘 생길 수 있어, 파일을 모두 모아 한 번에 올린다
+      - shell: bash
+        run: gh release create "$GITHUB_REF_NAME" dist/PadBoard-Setup-*.exe dist/PadBoard-Setup-*.exe.blockmap dist/latest.yml --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

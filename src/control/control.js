@@ -84,6 +84,7 @@ padboard.onRtc((id, msg) => onRtc(id, msg).catch(console.error));
 // 화면 표시 -------------------------------------------------------------
 
 let failure = null;
+let clientCount = 0;
 function showProblem(text) {
   const shown = failure ?? text;
   $('problem').hidden = !shown;
@@ -92,16 +93,20 @@ function showProblem(text) {
 
 padboard.onState((s) => {
   if (s.failure && s.failure !== failure) { failure = s.failure; showProblem(null); }
-  $('title').textContent = s.clients ? `패드 ${s.clients}대가 연결됐어요` : '패드 카메라로 QR을 찍어 주세요';
+  clientCount = s.clients;
+  $('title').textContent = s.clients ? `패드 ${s.clients}대 연결됨` : '연결된 패드가 없어요';
+  $('status').classList.toggle('on', s.clients > 0);
   $('guide').textContent = s.clients
-    ? '이 창은 내려 두어도 돼요. 창을 닫으면 연결이 끝나요.'
-    : 'PC와 패드를 같은 와이파이에 연결해 주세요.';
+    ? '이 창은 내려 두어도 돼요. 다른 패드도 이 QR로 연결해요.'
+    : '같은 와이파이에서 패드 카메라로 찍어 주세요.';
   $('qr').hidden = !s.qr;
   $('noqr').hidden = Boolean(s.qr);
   if (s.qr && $('qr').src !== s.qr) $('qr').src = s.qr;
-  if (!s.qr) $('noqr').textContent = '와이파이나 유선 인터넷에 연결하면 QR이 나와요';
+  if (!s.qr) $('noqr').textContent = s.addresses.length ? 'QR을 준비하고 있어요' : '와이파이나 유선 인터넷에 연결하면 QR이 나와요';
+  $('dock').checked = s.dock;
+  $('allow').checked = s.allowMouse;
   $('version').textContent = s.update
-    ? `버전 ${s.version}. 새 버전 ${s.update}을 받아 뒀어요. 이 창을 닫으면 설치해요.`
+    ? `버전 ${s.version}. 새 버전 ${s.update}을 받아 뒀어요. PadBoard를 종료하면 설치해요.`
     : `버전 ${s.version}`;
   $('address').textContent = s.display ?? '';
 
@@ -115,9 +120,18 @@ padboard.onState((s) => {
   $('network').hidden = s.addresses.length < 2;
 });
 
+$('dock').onchange = (e) => padboard.dock(e.target.checked);
+$('allow').onchange = (e) => padboard.allowMouse(e.target.checked);
 $('addresses').onchange = (e) => padboard.choose(e.target.value);
-$('undo').onclick = () => padboard.undo();
-$('clear').onclick = () => padboard.clear();
-$('renew').onclick = () => padboard.renew();
+for (const b of document.querySelectorAll('[data-write]')) b.onclick = () => padboard.write(b.dataset.write);
+$('help').onclick = () => $('help-box').showModal();
+// 연결된 패드가 있을 때만 한 번 묻는다
+$('renew').onclick = () => {
+  if (!clientCount) { padboard.renew(); return; }
+  $('renew-box').returnValue = '';
+  $('renew-box').showModal();
+};
+$('renew-box').onclose = () => { if ($('renew-box').returnValue === 'renew') padboard.renew(); };
+$('quit').onclick = () => padboard.quit();
 $('folder').onclick = () => padboard.openFolder();
 padboard.ready();

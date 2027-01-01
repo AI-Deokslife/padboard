@@ -1,0 +1,29 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: var(--font); user-select: none; }
+#bar { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); width: max-content; max-width: var(--max, 1200px); padding: var(--sp-1); border: 1px solid var(--line-strong); border-radius: var(--r-card); background: var(--surface-raised); }
+.group { display: flex; align-items: center; }
+#bar:not(.open) .full, #bar.open #open { display: none; }
+.grip { display: grid; place-items: center; width: 1.75rem; height: 3.25rem; color: var(--text-muted); cursor: move; touch-action: none; }
+svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.grip svg { stroke-width: 2.5; }
+button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 3rem; height: 3.25rem; padding: 0 3px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); font: 500 0.75rem/1.1 var(--font); white-space: nowrap; touch-action: manipulation; }
+button:active { background: var(--line); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+[aria-pressed="true"] { background: var(--line); color: var(--accent); }
+#quit.sure { color: var(--critical); }
+#colors button { min-width: 2.75rem; }
+#widths button { min-width: 2.5rem; }
+#colors i { width: 1.375rem; height: 1.375rem; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+#colors [aria-pressed="true"] { background: transparent; }
+#colors [aria-pressed="true"] i { outline: 2px solid var(--text-strong); outline-offset: 3px; }
+#widths i { width: 1.5rem; border-radius: 99px; background: currentColor; }
+/* 세로: 화면 옆에 붙인다. 몇 칸으로 나눌지는 화면 높이에 맞춰 dock.js가 정한다 */
+#bar.open.vertical { box-sizing: border-box; width: calc(var(--cols) * 4rem + 2 * var(--sp-1) + 2px); max-width: none; gap: var(--sp-1) 0; }
+.vertical.open .grip { width: 100%; height: 1.75rem; }
+.vertical.open .grip svg { rotate: 90deg; }
+.vertical .group { flex-wrap: wrap; width: 100%; }
+.vertical .group button, .vertical #colors button, .vertical #widths button { width: 4rem; min-width: 0; }
+.vertical #colors button { height: 2.75rem; }
+.vertical #widths button { height: 2.25rem; }
+i.white, i.chalk { width: 1.75rem; height: 1.25rem; margin: 1px 0; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+i.white { background: #fdfdfb; }
+i.chalk { background: #1f3a30; }

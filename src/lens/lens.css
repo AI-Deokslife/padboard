@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: var(--font); user-select: none; }
+[hidden] { display: none !important; }
+.lens { inset: 0; }
+#problem { position: absolute; inset: 0 0 4rem; display: grid; place-items: center; margin: 0; padding: var(--sp-4); background: var(--surface); color: var(--text-strong); font-size: var(--fs-small); text-align: center; word-break: keep-all; }

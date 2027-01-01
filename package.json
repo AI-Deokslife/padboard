@@ -1,10 +1,10 @@
 {
   "name": "padboard",
   "productName": "PadBoard",
-  "version": "0.4.1",
+  "version": "0.10.0",
   "description": "윈도우 화면을 패드에 띄우고 패드에서 판서하는 프로그램",
   "main": "src/main.js",
-  "author": "PadBoard",
+  "author": "이은덕",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
@@ -58,7 +58,8 @@
       "owner": "AI-Deokslife",
       "repo": "padboard",
       "releaseType": "release"
-    }
+    },
+    "copyright": "Copyright © 2027 이은덕"
   },
   "repository": {
     "type": "git",

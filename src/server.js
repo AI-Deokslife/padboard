@@ -14,6 +14,8 @@ const FILES = {
   '/pad.js': ['pad/pad.js', JS],
   '/pad.css': ['pad/pad.css', CSS],
   '/ink.js': ['shared/ink.js', JS],
+  '/lens.js': ['shared/lens.js', JS],
+  '/lens.css': ['shared/lens.css', CSS],
   '/ui.css': ['shared/ui.css', CSS],
 };
 
@@ -130,6 +132,10 @@ class PadServer extends EventEmitter {
   send(id, msg) {
     const ws = this.clients.get(id);
     if (ws?.readyState === 1) ws.send(JSON.stringify(msg));
+  }
+
+  broadcast(msg) {
+    for (const id of this.clients.keys()) this.send(id, msg);
   }
 
   // 접속 키를 바꾸고 연결된 패드를 모두 끊는다

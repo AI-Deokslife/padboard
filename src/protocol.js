@@ -1,6 +1,11 @@
 // 패드에서 온 메시지를 검사해 아는 모양만 통과시킨다
 const MAX_POINTS = 6000;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const TOOLS = ['pen', 'marker', 'line', 'rect', 'ellipse', 'ghost'];
+const SURFACES = ['screen', 'white', 'chalk'];
+const MOUSE = ['click', 'down', 'move', 'up'];
+const LENS = ['on', 'off', 'in', 'out', 'size'];
+const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const isId = (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
 
 function numbers(list, size) {
@@ -14,9 +19,11 @@ function sanitize(m) {
   switch (m.t) {
     case 'start': {
       const p = numbers(m.p, 3);
-      if (!p || !isId(m.id) || !['pen', 'marker'].includes(m.tool)) return null;
-      if (!/^#[0-9a-f]{6}$/i.test(m.color) || !Number.isFinite(m.w)) return null;
-      return { t: 'start', id: m.id, tool: m.tool, color: m.color, w: clamp(m.w, 0.0005, 0.05), p };
+      if (!p || !isId(m.id) || !TOOLS.includes(m.tool)) return null;
+      if (!isColor(m.color) || !Number.isFinite(m.w)) return null;
+      const s = { t: 'start', id: m.id, tool: m.tool, color: m.color, w: clamp(m.w, 0.0005, 0.05), p };
+      if (m.tool !== 'ghost') return s;
+      return Number.isFinite(m.fade) ? { ...s, fade: clamp(m.fade, 0.5, 10) } : null;
     }
     case 'move': {
       const p = numbers(m.p, 3);
@@ -25,14 +32,33 @@ function sanitize(m) {
     case 'end':
     case 'cancel':
       return isId(m.id) ? { t: m.t, id: m.id } : null;
-    case 'erase':
+    case 'erase': {
+      const p = numbers(m.p, 2);
+      return p && isId(m.id) ? { t: 'erase', id: m.id, p, part: m.part === true } : null;
+    }
     case 'laser': {
       const p = numbers(m.p, 2);
-      return p && isId(m.id) ? { t: m.t, id: m.id, p } : null;
+      return p && isId(m.id) && isColor(m.color) ? { t: 'laser', id: m.id, color: m.color, p } : null;
+    }
+    case 'mouse': {
+      const p = numbers([m.x, m.y], 2);
+      if (p && m.a === 'wheel') {
+        if (!Number.isInteger(m.dx) || !Number.isInteger(m.dy)) return null;
+        return { t: 'mouse', a: 'wheel', x: p[0], y: p[1], dx: clamp(m.dx, -10, 10), dy: clamp(m.dy, -10, 10) };
+      }
+      return p && MOUSE.includes(m.a) ? { t: 'mouse', a: m.a, x: p[0], y: p[1] } : null;
+    }
+    case 'surface':
+      return SURFACES.includes(m.kind) ? { t: 'surface', kind: m.kind } : null;
+    case 'lens': {
+      if (LENS.includes(m.a)) return { t: 'lens', a: m.a };
+      const p = m.a === 'move' ? numbers([m.x, m.y], 2) : null;
+      return p && { t: 'lens', a: 'move', x: p[0], y: p[1] };
     }
     case 'page':
       return m.dir === 1 || m.dir === -1 ? { t: 'page', dir: m.dir } : null;
     case 'undo':
+    case 'redo':
     case 'clear':
     case 'save':
       return { t: m.t };
