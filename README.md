@@ -4,7 +4,7 @@
 
 ## 쓰는 방법
 
-1. [Releases](https://github.com/AI-Deokslife/padboard/releases/latest)에서 `PadBoard-Setup-x.y.z.exe`를 받아 설치하고 실행합니다. "Windows의 PC 보호" 창이 뜨면 `추가 정보`, `실행`을 차례로 누릅니다.
+1. [Releases](https://github.com/AI-Deokslife/padboard-releases/releases/latest)에서 `PadBoard-Setup-x.y.z.exe`를 받아 설치하고 실행합니다. "Windows의 PC 보호" 창이 뜨면 `추가 정보`, `실행`을 차례로 누릅니다.
 2. PC와 패드를 같은 와이파이에 연결합니다.
 3. 패드 카메라로 PC 화면의 QR을 찍습니다.
 4. 패드 화면에 펜으로 씁니다.
@@ -35,4 +35,4 @@ npm run e2e     # 가상 패드로 실제 연결 시험 (화면에 잠깐 선이
 npm run dist    # dist 폴더에 설치 파일 만들기
 ```
 
-새 버전 내기: `npm version patch` 뒤에 `git push --follow-tags`를 하면 GitHub Actions가 설치 파일을 만들어 Releases에 올립니다.
+새 버전 내기: `npm version patch` 뒤에 `git push --follow-tags`를 하면 GitHub Actions가 설치 파일을 만들어 공개 저장소 [padboard-releases](https://github.com/AI-Deokslife/padboard-releases)에 올립니다. 이 저장소의 Actions 비밀 값 `RELEASE_TOKEN`에 그 저장소의 Contents 쓰기 권한만 가진 토큰이 있어야 합니다.
